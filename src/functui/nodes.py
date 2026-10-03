@@ -3,7 +3,7 @@ from ._border import hbar, hbar_ascii, hbar_custom, hbar_double, hbar_thick
 from ._border import vbar, vbar_ascii, vbar_custom, vbar_double, vbar_thick
 
 # borders
-from ._border import border, border_ascii, border_custom, border_dashed, border_double, border_rounded, border_rounded_dashed, border_thick, border_thick_dashed, border_with_title
+from ._border import border, border_ascii, border_custom, border_dashed, border_double, border_rounded, border_rounded_dashed, border_thick, border_thick_dashed, border_with_title, border_tall
 
 # content
 from ._common import text, hguage, raw_text
@@ -110,6 +110,7 @@ __all__ = (
     'border_thick_dashed',
     'border_ascii',
     'border_dashed',
+    'border_tall',
 
 
     # interactive
