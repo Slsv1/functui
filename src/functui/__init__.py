@@ -1,6 +1,6 @@
 # functui public api
 
-from ._io import render_fit_terminal, render_simple, render_fit_screen
+from ._io import render_simple, Compositor
 from ._xterm import open_terminal, TerminalIO, TerminalContext, TerminalFeatures, InputEvent
 
 from ._geometry import Box, Coordinate, Rect
@@ -9,7 +9,7 @@ from ._nav import NavState, hnav, vnav, DEFAULT_NAV_BINDINGS, NavContainer, NavU
 from ._border import BorderStyle, BORDER_DOUBLE, BORDER_REGULAR, BORDER_THICK, BORDER_ROUNDED
 
 from ._classes import StyleRule, StyleAttr, ComputedStyle, NodeID
-from ._classes import WrapperNode, Layout, Screen, intersperse, ResultData, BoxData, Frame
+from ._classes import WrapperNode, Layout, CharBuffer, intersperse, ResultData, BoxData, Frame
 
 from ._color import Color, Color4, TerminalColor, ColorTheme, rgb, rgba, hsl, hex, BgChars
 from ._color import COLOR_THEMES, DRACULA_COLOR_THEME, NORD_COLOR_THEME, GRUVBOX_COLOR_THEME, SOLARIZED_COLOR_THEME
@@ -29,9 +29,8 @@ __all__ = (
     'TerminalContext',
     'TerminalFeatures',
     'open_terminal',
-    'render_fit_terminal',
-    'render_fit_screen',
     'render_simple',
+    'Compositor',
 
     # geometry
     'Box',
@@ -63,7 +62,7 @@ __all__ = (
 
     # core classes
     'Layout',
-    'Screen',
+    'CharBuffer',
     'WrapperNode',
     'ResultData',
     'BoxData',

@@ -1,9 +1,9 @@
 """Functions to convert layouts to styled strings that can be rendered in a terminal."""
 from ._color import Color, Color4, TerminalColor
-from ._classes import StyleAttr, Strip, compose_strips, ComputedStyle, Screen, Layout, Frame, ResultData
+from ._classes import StyleAttr, Strip, compose_strips, ComputedStyle, CharBuffer, Layout, Frame, ResultData
 from ._geometry import Rect
-from typing import TYPE_CHECKING, Sequence
-from dataclasses import dataclass
+from typing import TYPE_CHECKING, Callable, Hashable, Sequence
+from dataclasses import dataclass, field
 
 from ._xterm import TerminalIO
 
@@ -147,9 +147,10 @@ def render_simple(layout: Layout, width: int, height: int) -> str:
     This is a shorthand for ``result_to_str(layout_to_result(...)))``.
     """
 
-    screen = Screen()
-    screen.set_dimensions(Rect(width, height))
-    screen.overlay_layout(layout)
+    screen = CharBuffer()
+    screen.clear_and_resize(Rect(width, height))
+    screen.generate_bg()
+    screen.push_layout(layout)
     # print("strips: ----------------")
     # for s in screen.strips:
     #     for ss in s:
@@ -158,21 +159,48 @@ def render_simple(layout: Layout, width: int, height: int) -> str:
     return _render_ansi(screen._strips)
 
 
-def render_fit_terminal(terminal: TerminalIO, screen: Screen, layout: Layout) -> ResultData:
-    terminal_dimensions = terminal.get_terminal_size()
+@dataclass
+class Compositor:
+    _dimensions: Rect = Rect(0, 0)
+    _buffers: dict[Hashable, CharBuffer] = field(default_factory=dict)
 
-    if screen.dimensions != terminal_dimensions:
-        screen.set_dimensions(terminal_dimensions)
+    def __init__(self, functions: dict[Hashable, Callable[[], Layout]]) -> None:
+        self._functions = functions
+        self._dimensions = Rect(0, 0)
+        self._buffers = {k: CharBuffer() for k in functions.keys()}
+        self._scratch_pad = CharBuffer()
 
-    screen.clear()
-    res = screen.overlay_layout(layout)
-    ansi_str = _render_ansi(screen._strips)
-    terminal.print("\x1b[H" + ansi_str + "\033[39m\033[49m")
-    return res
 
-def render_fit_screen(terminal: TerminalIO, screen: Screen, layout: Layout):
-    screen.clear()
-    res = screen.overlay_layout(layout)
-    ansi_str = _render_ansi(screen._strips)
-    terminal.print("\x1b[H" + ansi_str + "\033[39m\033[49m")
-    return res
+    def render(
+        self,
+        term: TerminalIO,
+        focused_key: Hashable =  "main", /, *,
+        frozen_tint: Color = Color(0, 0, 0, 0),
+        frozen: list[Hashable] | None = None,
+    ):
+        term_dim = term.get_terminal_size()
+
+        scratch_pad = self._scratch_pad
+        scratch_pad.clear_and_resize(term_dim)
+        scratch_pad.generate_bg()
+
+        # first push frozen
+        if frozen:
+            for frozen_key in reversed(frozen):
+                frozen_buffer = self._buffers[frozen_key]
+
+                # regenerate if frozen dimensions are wrong
+                if frozen_buffer.dimensions != term_dim or frozen_buffer.is_empty:
+                    frozen_buffer.clear_and_resize(term_dim)
+                    frozen_buffer.push_layout(self._functions[frozen_key]())
+
+                scratch_pad.push_buffer_of_same_dimension(frozen_buffer)
+
+        # then push and render main
+        main_layout = self._functions[focused_key]()
+        result = scratch_pad.push_layout(main_layout)
+
+        # render to term
+        ansi_str = _render_ansi(scratch_pad._strips)
+        term.print("\x1b[H" + ansi_str + "\033[39m\033[49m")
+        return result

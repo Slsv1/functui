@@ -429,7 +429,6 @@ class ByteParser:
                     char,
                     RawInputType.CHAR,
                 )
-                self._change_state(ParserState.GROUND)
             case ParserState.UTF_2_BYTES_LEFT:
                 self.buffer.append(byte)
                 self._change_state(ParserState.UTF_1_BYTE_LEFT)

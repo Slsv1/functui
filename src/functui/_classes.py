@@ -505,8 +505,11 @@ class ResultData(NamedTuple):
     box_data: MappingProxyType[NodeID, BoxData]
 
 
+
+
+
 @dataclass
-class Screen:
+class CharBuffer:
     """An intermediate buffer to render layouts to.
 
     Keeps data between render frames for optimisation purposes.
@@ -515,29 +518,45 @@ class Screen:
     _strips: list[list[Strip]] = field(default_factory=list)
 
     @property
+    def is_empty(self) -> bool:
+        return len(self._strips) == 0
+
+    @property
     def dimensions(self):
         return self._dimensions
 
-    def set_dimensions(self, new_dimensions: Rect):
-        """Will clear screen if dimensions do not match"""
-        if self.dimensions != new_dimensions or not len(self._strips):
-            background_strip = Strip(
-                start=0,
-                content=" "*new_dimensions.width,
-                style=ComputedStyle(),
-                length=new_dimensions.width
-            )
-            self._strips = [[background_strip] for _ in range(new_dimensions.height)]
-            self._dimensions = new_dimensions
+    def generate_bg(self):
+        background_strip = Strip(
+            start=0,
+            content=" "*self._dimensions.width,
+            style=ComputedStyle(),
+            length=self._dimensions.width
+        )
+        for s in self._strips:
+            s.append(background_strip)
 
     def clear(self):
-        for i, line in enumerate(self._strips):
-            self._strips[i] = line[:1]
+        for s in self._strips:
+            s.clear()
 
-    def overlay_layout(
+    def clear_and_resize(self, new_dimensions: Rect):
+        self._dimensions = new_dimensions
+        self._strips = [[] for _ in range(new_dimensions.height)]
+
+    def push_buffer_of_same_dimension(
+        self,
+        buffer: Self,
+    ):
+        if self.dimensions != buffer.dimensions:
+            return
+
+        for i, s in enumerate(self._strips):
+            s.extend(buffer._strips[i])
+
+
+    def push_layout(
         self,
         layout: Layout,
-        measure_text: MeasureTextFunc = lambda t: wcwidth.wcswidth(t)
     ) -> ResultData:
 
         render_later = []
@@ -691,5 +710,3 @@ def compose_strips(strips: Sequence[Strip]):
 
         at_visual += wcwidth.wcwidth(segment)
         yield (strip.style, segment)
-
-
