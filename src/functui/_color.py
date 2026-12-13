@@ -710,10 +710,30 @@ NORD_COLOR_THEME = ColorTheme(
 
 )
 
+HOLLYWOOD_HACKER_THEME = ColorTheme(
+    name="hollywood-hacker",
+
+    cyan       =Color.parse("#00FF00"),
+    green      =Color.parse("#00FF00"),
+    orange     =Color.parse("#00FF00"),
+    purple     =Color.parse("#00FF00"),
+    blue       =Color.parse("#00FF00"),
+    red        =Color.parse("#FF0000"),
+    yellow     =Color.parse("#00FF00"),
+
+
+    white      =Color.parse("#00FF00"),
+    black      =Color.parse("#000000"),
+
+    surface    =Color.parse("#000000"),
+    panel      =Color.parse("#005500"),
+    )
+
 
 COLOR_THEMES = {i.name: i for i in (
     DRACULA_COLOR_THEME,
     GRUVBOX_COLOR_THEME,
     SOLARIZED_COLOR_THEME,
     NORD_COLOR_THEME,
+    HOLLYWOOD_HACKER_THEME,
 )}

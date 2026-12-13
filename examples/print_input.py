@@ -1,5 +1,5 @@
 from functui.nodes import *
-from functui import NavState, DEFAULT_NAV_BINDINGS, InputEvent, ResultData, Coordinate, open_terminal, render_fit_terminal, Screen
+from functui import NavState, InputEvent, ResultData, Coordinate, open_terminal, Compositor
 
 from dataclasses import dataclass, field
 
@@ -13,10 +13,6 @@ class Model():
 
 
 def update(input: InputEvent, res: ResultData, m: Model):
-    action = None
-    if input.key_event in DEFAULT_NAV_BINDINGS:
-        action = DEFAULT_NAV_BINDINGS[input.key_event]
-
     m.nav = m.nav.update(
         res=res,
         event=input, 
@@ -51,11 +47,11 @@ m = Model(
 )
 
 
+compositor = Compositor({"main": lambda: view(m)})
 with open_terminal() as term:
-    screen = Screen()
     while True:
         # render
-        res = render_fit_terminal(term, screen, view(m))
+        res = compositor.render(term)
         # wait for input
         event = term.wait_for_input()
 

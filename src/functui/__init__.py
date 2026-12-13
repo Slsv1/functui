@@ -12,7 +12,7 @@ from ._classes import StyleRule, StyleAttr, ComputedStyle, NodeID
 from ._classes import WrapperNode, Layout, CharBuffer, intersperse, ResultData, BoxData, Frame
 
 from ._color import Color, Color4, TerminalColor, ColorTheme, rgb, rgba, hsl, hex, BgChars
-from ._color import COLOR_THEMES, DRACULA_COLOR_THEME, NORD_COLOR_THEME, GRUVBOX_COLOR_THEME, SOLARIZED_COLOR_THEME
+from ._color import COLOR_THEMES, DRACULA_COLOR_THEME, NORD_COLOR_THEME, GRUVBOX_COLOR_THEME, SOLARIZED_COLOR_THEME, HOLLYWOOD_HACKER_THEME
 
 from ._auto_load import VAutoLoad
 
@@ -86,6 +86,7 @@ __all__ = (
     'NORD_COLOR_THEME',
     'SOLARIZED_COLOR_THEME',
     'GRUVBOX_COLOR_THEME',
+    'HOLLYWOOD_HACKER_THEME',
 
     'COLOR_THEMES',
 

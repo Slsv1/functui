@@ -209,6 +209,23 @@ class Compositor:
         frozen_tint: Color = Color(0, 0, 0, 0),
         frozen: list[Hashable] | None = None,
     ):
+        """Render one or many layouts to terminal.
+
+        Args:
+            term:
+                Terminal to render to.
+            focused_key:
+                The key for the main layout. Its view function is guaranteed to be called so that it can reflect the latest state.
+            frozen_tint:
+                Tint to apply to frozen layouts. WARNING: will apply the tint only
+                to proper rgb colors (instances of :obj:`Color`) and not colors represented with integers (For example :obj:`Color4`)
+            frozen:
+                Keys for layouts to be rendered in the background.
+                Layouts in front of the list will be rendered on top of those
+                at the back of the list.
+                Usually these layout's view function is not called to save on performance, however
+                it will be called if it has been never called before or the old size of this layout is not the current target size.
+        """
         term_dim = term.get_terminal_size()
         result = self._update_scratch_pad(focused_key, [] if frozen is None else frozen, frozen_tint, term_dim)
 
