@@ -557,14 +557,14 @@ class CharBuffer:
         for strip_i in range(len(self._strips)):
             self._strips[strip_i] = [
                 Strip(
-                    strip.start,
-                    strip.content, 
-                    ComputedStyle(
+                    start=strip.start,
+                    content=strip.content, 
+                    style=ComputedStyle(
                         fg = strip.style.fg.overlay(tint) if isinstance(strip.style.fg, Color) else strip.style.fg,
                         bg = strip.style.bg.overlay(tint) if isinstance(strip.style.bg, Color) else strip.style.bg,
                         attrs = strip.style.attrs,
                     ),
-                    strip.start
+                    length=strip.length
                 ) for strip in self._strips[strip_i]
             ]
 

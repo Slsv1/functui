@@ -190,8 +190,10 @@ class Compositor:
                 frozen_buffer.push_layout(self._functions[frozen_key]())
 
                 scratch_pad.push_buffer_of_same_dimension(frozen_buffer)
-                if frozen_tint.a != 1.0:
-                    scratch_pad.apply_tint(frozen_tint)
+
+            scratch_pad.push_buffer_of_same_dimension(frozen_buffer)
+            if frozen_tint.a != 0.0:
+                scratch_pad.apply_tint(frozen_tint)
 
         # then push and render main
         main_layout = self._functions[focused_key]()
