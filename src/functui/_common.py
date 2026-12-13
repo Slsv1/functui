@@ -605,7 +605,7 @@ def constrain(
                 mtf,
                 r.clamp(Rect(hmax, hmin)),
             ).union(min_rect).clamp(max_rect),
-            render=partial(_constrain_render,hmax, vmax, child)
+            render=partial(_constrain_render, hmax, vmax, child)
         )
     return _constrain
 
@@ -616,21 +616,47 @@ def _constrain_render(hmax: int, vmax: int, child: Layout, frame: Frame, box: Bo
 # V_PROGRESS = " ▁▂▃▄▅▆▇█"
 #
 
+
+
 # # ╵╷│
 #
-def hguage(progress: int):
+def hguage(progress: float):
     return Layout(
         func=hguage,
         min_size=min_size_constant(Rect(1, 1)),
-        render=partial(_hguage_render, "#", progress),
+        render=partial(_hguage_render, "█▉▊▋▌▍▎▏ ", progress),
     )
 
-def _hguage_render(progress_str: str, progress: int, frame: Frame, box: Box):
-    start_at_pixel = box.width * progress
-    start_at_pixel_int = math.floor(start_at_pixel)
-    start_at_progress = start_at_pixel - start_at_pixel_int
-    frame.draw_box(progress_str[0], Box(start_at_pixel_int, 1 ,box.position))
-    frame.draw_pixel(progress_str[(len(progress_str)-1) * start_at_progress], box.position + Coordinate(start_at_pixel_int, 0))
+def hguage_dots(progress: float):
+    return Layout(
+        func=hguage_dots,
+        min_size=min_size_constant(Rect(1, 1)),
+        render=partial(_hguage_render, "⣿⡇ ", progress),
+    )
+
+def hguage_ascii(progress: float):
+    return Layout(
+        func=hguage_ascii,
+        min_size=min_size_constant(Rect(1, 1)),
+        render=partial(_hguage_render, "# ", progress),
+    )
+def hguage_custom(progress_str: str, progress: float):
+    return Layout(
+        func=hguage_custom,
+        min_size=min_size_constant(Rect(1, 1)),
+        render=partial(_hguage_render, progress_str, progress),
+    )
+
+def _hguage_render(progress_str: str, progress: float, frame: Frame, box: Box):
+    end_at = box.width * progress
+    end_at_int = math.floor(end_at)
+    end_at_progress = end_at - end_at_int # a float 0.0 - 1.0
+
+    frame.draw_box(progress_str[0], Box(end_at_int, 1, box.position))
+    frame.draw_pixel(
+        progress_str[((len(progress_str)-1) - math.floor((len(progress_str)-1)* end_at_progress))],
+        box.position.right(end_at_int)
+    )
 
 
 def debug_overlay(**values):
@@ -672,6 +698,7 @@ class FloatingPosition(Enum):
     TOP = auto()
     # LEFT = auto()
     # RIGHT = auto()
+
 
 
 class FloatingAnchor(Enum):

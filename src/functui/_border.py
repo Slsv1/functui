@@ -439,6 +439,6 @@ def border_with_title(title: Layout, border_node=border):
     def _border_with_title(child: Layout):
         return static_box([
             border_node(child),
-            vshrink(padding(0, 0, 1, 1)(title)),
+            vshrink(padding(1, 0, 0, 0)(title)),
         ])
     return _border_with_title

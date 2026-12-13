@@ -6,7 +6,7 @@ from ._border import vbar, vbar_ascii, vbar_custom, vbar_double, vbar_thick
 from ._border import border, border_ascii, border_custom, border_dashed, border_double, border_rounded, border_rounded_dashed, border_thick, border_thick_dashed, border_with_title, border_tall
 
 # content
-from ._common import text, hguage, raw_text
+from ._common import text, raw_text, hguage, hguage_dots, hguage_ascii, hguage_custom
 from ._rich_text import adaptive_text
 
 # util
@@ -82,6 +82,9 @@ __all__ = (
 
     # content
     'hguage',
+    'hguage_custom',
+    'hguage_dots',
+    'hguage_ascii',
     'text',
     'raw_text',
     'adaptive_text',

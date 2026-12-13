@@ -1,7 +1,8 @@
 from collections.abc import Callable
 from functools import partial
 from functui import Compositor, open_terminal, Layout, HOLLYWOOD_HACKER_THEME, ColorTheme, Layout
-from functui._classes import Frame, StyleRule
+from functui._classes import ComputedStyle, Frame, StyleRule, clamp
+from functui._color import rgb, rgba
 from functui._geometry import Box, Coordinate, Rect
 from functui.nodes import *
 from dataclasses import dataclass, field
@@ -186,65 +187,126 @@ void erase_digital_footprint(void)
 """
 HACKER_CODE_LINES = HACKER_CODE.splitlines()
 
-def pseudo_random(seed):
-    a = 1664525
-    c = 1013904223
-    m = 2**32
+LOADING_LABELS = [
+    "Executing DDOS",
+    "Downloading Virus",
+    "Installing Exploit",
+    "Searching",
+    "KeyGen",
+    "Extracting",
+    "Installing libquantum",
+    "Processing potential matches",
+    "Analyzing Security Architecture",
+    "Purging Logs",
+    "Establishing Connection",
+]
 
-    return (a * seed + c) % m
+import hashlib
 
-def view_hacker_code(tick_offset: int, m: Model):
-    lines_to_show = 20
-    start = (m.tick + tick_offset)% (len(HACKER_CODE_LINES) - lines_to_show)
+def pseudo_random(seed: int) -> int:
+    hash_bytes = hashlib.sha256(str(seed).encode()).digest()
+    hash_int = int.from_bytes(hash_bytes[:8], byteorder="big")
+
+    return hash_int
+
+def window_at(x: float, y: float):
+    def _window_at(child: Layout):
+        def _render(frame: Frame, box: Box):
+            min_size = child.min_size(frame.measure_text, box.rect)
+            width = clamp(box.width - min_size.width, 10, 9999)
+            height = clamp(box.height - min_size.height, 10, 9999)
+            box = Box(
+                width=min_size.width,
+                height=min_size.height,
+                position=box.position + Coordinate(int(width * x), int(height * y))
+            )
+            child.render(frame, box)
+        return Layout(
+            func=window_at,
+            min_size=child.min_size,
+            render=partial(_render)
+        )
+    return _window_at
+
+def view_hacker_code(tick: int, start_tick: int, m: Model):
+    lines_to_show = 40
+    start = (tick)% (len(HACKER_CODE_LINES) - lines_to_show)
     end = start + lines_to_show - 1
     return raw_text("\n".join(HACKER_CODE_LINES[start:end])) | constrain(hmin=70)
 
+def view_loading(tick: int, start_tick: int, m: Model):
+    dt = tick - start_tick
+    children = [text("PROCESS INITIATED\n===========================")]
+    for i in range(int(dt)):
+        uid = pseudo_random(start_tick + i)
+        if uid % 100 > 10 and len(children) > 5:
+            continue
+
+        speed = (uid % 100) + 1
+
+        label_i = pseudo_random(uid) % (len(LOADING_LABELS)-1)
+        children.append(
+            hbox_flex([
+                raw_text(f"{LOADING_LABELS[label_i]} ["),
+                hguage_dots((dt-i)/speed) | flex,
+                raw_text("]"),
+            ])
+        )
+
+    return vbox(
+        children
+    ) | constrain(hmin=50, hmax=80)
+
 
 CHARS = "ABCDEFGHIJKLMNOPQRSUVWXYZ1234567890#$"
-TRAIL_LEN = 50
+TRAIL_LEN = 10
 
-def view_matrix(tick_offset: int, m: Model):
-    # get trails
-
-
+def view_matrix(tick: int, start_tick: int, m: Model):
     def _render(frame: Frame, box: Box):
-        LOOK_BACK = box.height
-        end_tick = m.tick + tick_offset + LOOK_BACK
+        LOOK_BACK = box.height + TRAIL_LEN
+        end_tick = tick + + LOOK_BACK
         start_tick = end_tick - LOOK_BACK
 
         for i in range(start_tick, end_tick):
-            rng = random.Random(i)
-            if rng.random() > 0.8:
+            if (pseudo_random(i) % 100) > 80:
                 continue
 
-            trail_offset=rng.randint(0, box.width)
+            trail_offset=pseudo_random(i) % box.width
             trail_progress=end_tick-i
 
-            for _ in range(trail_progress):
-                rng.randint(0, 1)
-
             for y in range(TRAIL_LEN):
-                ran_index = rng.randint(0, len(CHARS) -1)
-                frame.draw_pixel(CHARS[ran_index], Coordinate(x=trail_offset, y=trail_progress-TRAIL_LEN).down(y) + box.position)
-
+                coord = Coordinate(x=trail_offset, y=trail_progress-TRAIL_LEN).down(y) + box.position
+                if coord.y < box.top:
+                    continue
+                if coord.y >= box.bottom:
+                    break
+                ran_index = pseudo_random(i-trail_progress-y) % (len(CHARS) - 1)
+                f = frame.with_style(
+                        ComputedStyle(
+                            bg=frame.default_style.bg,
+                            fg=m.theme.base.foreground.overlay(rgba(0, 0, 0, (TRAIL_LEN-y)/TRAIL_LEN))
+                        )
+                )
+                f.draw_pixel(CHARS[ran_index], coord)
 
     return Layout(
         func=view_matrix,
-        min_size=lambda __, _: Rect(50, 10),
+        min_size=lambda __, _: Rect(1, 1),
         render=partial(_render)
     ) | constrain(hmin=80, vmin=20)
 
 
 def view(m: Model):
-    children = []
-    for window in [Window(0, 0, partial(view_matrix, 1))]:
+    children = [
+        m.bg_window.config.view(m.tick + m.bg_window.tick_offset, m.bg_window.start_tick, m)
+    ]
+    for window in m.windows:
         children.append(
-            window.view(m)
+            window.config.view(m.tick + window.tick_offset, window.start_tick, m)
                 | bg_fill
-                | border
-                | shrink
-                | padding(left=int(window.pos_x * 60), top=int(window.pox_y * 15))
-            )
+                | border_with_title(text(window.name))
+                | window_at(window.pos_x, window.pos_y)
+        )
 
     return static_box(children) | bg_fill | style(StyleRule(fg=m.theme.base.foreground, bg=m.theme.base.background))
 
@@ -255,26 +317,50 @@ class AppTheme:
 @dataclass
 class Window:
     pos_x: float
-    pox_y: float
-    view: Callable[[Model], Layout]
+    pos_y: float
+    start_tick: int
+    """Includes offset"""
+    tick_offset: int
+    config: WindowConfig
+    name: str
+
+@dataclass
+class WindowConfig:
+    names: list[str]
+    view: Callable[[int, int, Model], Layout]
+
+    def to_window(self, start_tick: int, tick_offset: int):
+        return Window(
+            pos_x=random.random(),
+            pos_y=random.random(),
+            start_tick=start_tick,
+            tick_offset=tick_offset,
+            config=self,
+            name=random.choice(self.names)
+        )
+
+MAX_WINDOWS = 7
+MIN_WINDOWS = 5
+ALL_WINDOWS = [
+    WindowConfig(["FILES"], view_hacker_code),
+    WindowConfig(["MATRIX"], view_matrix),
+    WindowConfig(["INSTALLATION SUBPROCESS", "LAUNCHER.EXE"], view_loading),
+]
 
 @dataclass
 class Model:
     theme: AppTheme
+    bg_window: Window = field(default_factory=lambda: ALL_WINDOWS[0].to_window(0, 0))
     windows: list[Window] = field(default_factory=list)
     tick: int = 0
 
+
 m = Model(
-    theme=AppTheme(base=HOLLYWOOD_HACKER_THEME),
+    AppTheme(base=HOLLYWOOD_HACKER_THEME),
 )
 
+
 compositor = Compositor({"main": lambda: view(m)})
-MAX_WINDOWS = 10
-MIN_WINDOWS = 5
-ALL_WINDOWS = [
-    view_hacker_code,
-    view_matrix
-]
 
 with open_terminal() as term:
     while True:
@@ -287,8 +373,11 @@ with open_terminal() as term:
 
         m.tick += 1
 
+        if m.tick % 87 == 0:
+            m.bg_window = random.choice(ALL_WINDOWS).to_window(m.tick, 0)
+
         # add or remove windows
-        if m.tick % 10 == 0:
+        if m.tick % 20 == 0:
             # remove window
             for i in range(len(m.windows)):
                 if len(m.windows) > MIN_WINDOWS and random.random() <= 0.3:
@@ -296,8 +385,10 @@ with open_terminal() as term:
                     break
             # add window
             if len(m.windows) < MAX_WINDOWS and random.random() <= 0.9:
+                tick_offset = random.randint(0, 512)
+                config = random.choice(ALL_WINDOWS)
                 m.windows.append(
-                    Window(random.random(), random.random(), partial(random.choice(ALL_WINDOWS), random.randint(0, 512)))
+                        config.to_window(tick_offset + m.tick, tick_offset)
                 )
 
 
