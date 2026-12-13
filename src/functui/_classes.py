@@ -553,6 +553,21 @@ class CharBuffer:
         for i, s in enumerate(self._strips):
             s.extend(buffer._strips[i])
 
+    def apply_tint(self, tint: Color):
+        for strip_i in range(len(self._strips)):
+            self._strips[strip_i] = [
+                Strip(
+                    strip.start,
+                    strip.content, 
+                    ComputedStyle(
+                        fg = strip.style.fg.overlay(tint) if isinstance(strip.style.fg, Color) else strip.style.fg,
+                        bg = strip.style.bg.overlay(tint) if isinstance(strip.style.bg, Color) else strip.style.bg,
+                        attrs = strip.style.attrs,
+                    ),
+                    strip.start
+                ) for strip in self._strips[strip_i]
+            ]
+
 
     def push_layout(
         self,

@@ -449,20 +449,20 @@ def _color_distance_fast(a: Color, b: Color) -> int:
 
 
 def rgb(r: int, g: int, b: int, /):
-    """Create a new :obj:`Color24` from rgb parameters."""
+    """Create a new :obj:`Color` from rgb parameters."""
     return Color(r, g, b)
 
 def rgba(r: int, g: int, b: int, a: float, /):
-    """Create a new :obj:`Color24` from rgba parameters."""
+    """Create a new :obj:`Color` from rgba parameters."""
     return Color(r, g, b, a)
 
 def hsl(h: float, s: float, l: float, /):
-    """Create a new :obj:`Color24` from hsl parameters."""
+    """Create a new :obj:`Color` from hsl parameters."""
     r, g, b = colorsys.hls_to_rgb(h, l, s)
     return Color(int(r*255), int(g*255), int(b*255))
 
 def hex(value: int, /):
-    """Create a new :obj:`Color24` from a hexodecimal integer."""
+    """Create a new :obj:`Color` from a hexodecimal integer."""
     MASK = 0b11111111
     return Color((value >> 16) & MASK, (value >> 8) & MASK, value & MASK)
 

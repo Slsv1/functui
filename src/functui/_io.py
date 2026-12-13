@@ -162,19 +162,18 @@ def render_simple(layout: Layout, width: int, height: int) -> str:
 
 @dataclass
 class Compositor:
-    _dimensions: Rect = Rect(0, 0)
-    _buffers: dict[Hashable, CharBuffer] = field(default_factory=dict)
-
     def __init__(self, functions: dict[Hashable, Callable[[], Layout]]) -> None:
         self._functions = functions
         self._dimensions = Rect(0, 0)
         self._buffers = {k: CharBuffer() for k in functions.keys()}
+        self._last_tint: dict[Hashable, None | Color] = {k: None for k in functions.keys()}
         self._scratch_pad = CharBuffer()
 
     def _update_scratch_pad(
         self,
         focused_key: Hashable, 
-        frozen: list[Hashable] | None,
+        frozen: list[Hashable],
+        frozen_tint: Color,
         target_dim: Rect
     ):
         scratch_pad = self._scratch_pad
@@ -182,16 +181,17 @@ class Compositor:
         scratch_pad.generate_bg()
 
         # first push frozen
-        if frozen:
-            for frozen_key in reversed(frozen):
-                frozen_buffer = self._buffers[frozen_key]
+        for frozen_key in reversed(frozen):
+            frozen_buffer = self._buffers[frozen_key]
 
-                # regenerate if frozen dimensions are wrong
-                if frozen_buffer.dimensions != target_dim or frozen_buffer.is_empty:
-                    frozen_buffer.clear_and_resize(target_dim)
-                    frozen_buffer.push_layout(self._functions[frozen_key]())
+            # regenerate if frozen dimensions are wrong
+            if frozen_buffer.dimensions != target_dim or frozen_buffer.is_empty:
+                frozen_buffer.clear_and_resize(target_dim)
+                frozen_buffer.push_layout(self._functions[frozen_key]())
 
                 scratch_pad.push_buffer_of_same_dimension(frozen_buffer)
+                if frozen_tint.a != 1.0:
+                    scratch_pad.apply_tint(frozen_tint)
 
         # then push and render main
         main_layout = self._functions[focused_key]()
@@ -208,7 +208,7 @@ class Compositor:
         frozen: list[Hashable] | None = None,
     ):
         term_dim = term.get_terminal_size()
-        result = self._update_scratch_pad(focused_key, frozen, term_dim)
+        result = self._update_scratch_pad(focused_key, [] if frozen is None else frozen, frozen_tint, term_dim)
 
         # render to term
         ansi_str = _render_ansi(self._scratch_pad)
