@@ -112,48 +112,37 @@ class VAutoLoad:
 
 if __name__ == "__main__":
     pass
-
-    # with open_terminal() as term:
-    #     screen = Screen()
-    #     vbox_autoload = VBoxAutoload(item_height = 3)
+    # import functui
+    # from functui.nodes import *
+    #
+    # with functui.open_terminal() as term:
+    #     autoload = VAutoLoad(child_height=3)
+    #     screen = functui.Screen()
+    #     screen.set_dimensions(Rect(80, 40))
+    #     nav = functui.NavState()
     #
     #     while True:
-    #         layout = vbox_autoload.view(lambda data: node) | border_rounded
-    #         render_fit_terminal(term, screen, input)
+    #         layout = nav.vsplit(
+    #             node_id="split",
+    #             left=vbox([autoload.view(
+    #                 text(f"data {data}") | border_rounded for data in autoload.children_indices
+    #             )])\
+    #                 | nav.vscrollable("scrollable", scrolling_speed=1)\
+    #                 | border_ascii\
+    #                 | constrain(vmax=10)\
+    #                 | center,
+    #             right=vbox([
+    #                 text(f"loaded data len: {autoload._visible_children}"),
+    #                 text(f"anchor at: {autoload._anchor_at}"),
+    #             ]),
+    #         ) | border
+    #         res = functui.render_fit_screen(term, screen, layout)
     #
-    #     vbox_autoload = vbox_autoload.update(lambda index: idndex)
-
-    import functui
-    from functui.nodes import *
-
-    with functui.open_terminal() as term:
-        autoload = VAutoLoad(child_height=3)
-        screen = functui.Screen()
-        screen.set_dimensions(Rect(80, 40))
-        nav = functui.NavState()
-
-        while True:
-            layout = nav.vsplit(
-                node_id="split",
-                left=vbox([autoload.view(
-                    text(f"data {data}") | border_rounded for data in autoload.children_indices
-                )])\
-                    | nav.vscrollable("scrollable", scrolling_speed=1)\
-                    | border_ascii\
-                    | constrain(vmax=10)\
-                    | center,
-                right=vbox([
-                    text(f"loaded data len: {autoload._visible_children}"),
-                    text(f"anchor at: {autoload._anchor_at}"),
-                ]),
-            ) | border
-            res = functui.render_fit_screen(term, screen, layout)
-
-            event = term.wait_for_input()
-
-            if event.key_event == "ctrl+c":
-                break
-
-
-            nav.update(res, event)
-            autoload.update(nav)
+    #         event = term.wait_for_input()
+    #
+    #         if event.key_event == "ctrl+c":
+    #             break
+    #
+    #
+    #         nav.update(res, event)
+    #         autoload.update(nav)

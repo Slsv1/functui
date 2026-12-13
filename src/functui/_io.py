@@ -1,6 +1,6 @@
 """Functions to convert layouts to styled strings that can be rendered in a terminal."""
 from ._color import Color, Color4, TerminalColor
-from ._classes import StyleAttr, Strip, compose_strips, ComputedStyle, CharBuffer, Layout, Frame, ResultData
+from ._classes import StyleAttr, Strip, ComputedStyle, CharBuffer, Layout, Frame, ResultData
 from ._geometry import Rect
 from typing import TYPE_CHECKING, Callable, Hashable, Sequence
 from dataclasses import dataclass, field
@@ -48,6 +48,7 @@ def _style_to_ansi(style: StyleAttr):
 
 ANSI_RESET_STYLES = "\033[0m"
 
+
 # def _render_ansi_old(screen: Screen) -> str:
 #     out = []
 #     lines = screen.split_by_lines()
@@ -83,7 +84,7 @@ ANSI_RESET_STYLES = "\033[0m"
 #         out.append("\n")
 #     return "".join(out[:-1]) # -1 to remove the \n on the end
 
-def _render_ansi(strips: Sequence[Sequence[Strip]]) -> str:
+def _render_ansi(buffer: CharBuffer) -> str:
     out = []
 
     curr_attrs = StyleAttr(0)
@@ -94,8 +95,8 @@ def _render_ansi(strips: Sequence[Sequence[Strip]]) -> str:
     reset_fg_ansi = _default_color_to_fg_ansi(Color4.RESET)
     reset_bg_ansi = _default_color_to_bg_ansi(Color4.RESET)
 
-    for line in strips:
-        for (pixel_style, pixel_char) in compose_strips(line):
+    for line in buffer.compose():
+        for (pixel_style, pixel_char) in line:
             pixel_attrs = pixel_style.attrs
 
             # 1. Handle Style Changes
@@ -147,16 +148,16 @@ def render_simple(layout: Layout, width: int, height: int) -> str:
     This is a shorthand for ``result_to_str(layout_to_result(...)))``.
     """
 
-    screen = CharBuffer()
-    screen.clear_and_resize(Rect(width, height))
-    screen.generate_bg()
-    screen.push_layout(layout)
+    buffer = CharBuffer()
+    buffer.clear_and_resize(Rect(width, height))
+    buffer.generate_bg()
+    buffer.push_layout(layout)
     # print("strips: ----------------")
     # for s in screen.strips:
     #     for ss in s:
     #         print(ss.content)
     # print("end --------------------")
-    return _render_ansi(screen._strips)
+    return _render_ansi(buffer)
 
 
 @dataclass
@@ -170,6 +171,34 @@ class Compositor:
         self._buffers = {k: CharBuffer() for k in functions.keys()}
         self._scratch_pad = CharBuffer()
 
+    def _update_scratch_pad(
+        self,
+        focused_key: Hashable, 
+        frozen: list[Hashable] | None,
+        target_dim: Rect
+    ):
+        scratch_pad = self._scratch_pad
+        scratch_pad.clear_and_resize(target_dim)
+        scratch_pad.generate_bg()
+
+        # first push frozen
+        if frozen:
+            for frozen_key in reversed(frozen):
+                frozen_buffer = self._buffers[frozen_key]
+
+                # regenerate if frozen dimensions are wrong
+                if frozen_buffer.dimensions != target_dim or frozen_buffer.is_empty:
+                    frozen_buffer.clear_and_resize(target_dim)
+                    frozen_buffer.push_layout(self._functions[frozen_key]())
+
+                scratch_pad.push_buffer_of_same_dimension(frozen_buffer)
+
+        # then push and render main
+        main_layout = self._functions[focused_key]()
+        result = scratch_pad.push_layout(main_layout)
+        return result
+
+
 
     def render(
         self,
@@ -179,28 +208,9 @@ class Compositor:
         frozen: list[Hashable] | None = None,
     ):
         term_dim = term.get_terminal_size()
-
-        scratch_pad = self._scratch_pad
-        scratch_pad.clear_and_resize(term_dim)
-        scratch_pad.generate_bg()
-
-        # first push frozen
-        if frozen:
-            for frozen_key in reversed(frozen):
-                frozen_buffer = self._buffers[frozen_key]
-
-                # regenerate if frozen dimensions are wrong
-                if frozen_buffer.dimensions != term_dim or frozen_buffer.is_empty:
-                    frozen_buffer.clear_and_resize(term_dim)
-                    frozen_buffer.push_layout(self._functions[frozen_key]())
-
-                scratch_pad.push_buffer_of_same_dimension(frozen_buffer)
-
-        # then push and render main
-        main_layout = self._functions[focused_key]()
-        result = scratch_pad.push_layout(main_layout)
+        result = self._update_scratch_pad(focused_key, frozen, term_dim)
 
         # render to term
-        ansi_str = _render_ansi(scratch_pad._strips)
+        ansi_str = _render_ansi(self._scratch_pad)
         term.print("\x1b[H" + ansi_str + "\033[39m\033[49m")
         return result

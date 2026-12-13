@@ -212,19 +212,17 @@ def _adaptive_text_render(
             if allignment == Allignment.RIGHT:
                 dx = box.width - line_width
                 frame.draw_string_line(merge_tokens(wrapped_line), box.position + Coordinate(dx, dy))
-                continue
 
-            if allignment == Allignment.CENTER:
+            elif allignment == Allignment.CENTER:
                 dx = (box.width - line_width) // 2
                 frame.draw_string_line(merge_tokens(wrapped_line), box.position + Coordinate(dx, dy))
-                continue
 
-            if allignment == Allignment.JUSTIFIED and len(wrapped_line) > 1: # allignment == Allignment.JUSTIFIED:
-                left_over = box.width - line_width
-                wrapped_line = justify_tokens(wrapped_line, left_over)
-
-            dx = 0
-            frame.draw_string_line(merge_tokens(wrapped_line), box.position + Coordinate(dx, dy))
+            else:
+                if allignment == Allignment.JUSTIFIED and len(wrapped_line) > 1: # allignment == Allignment.JUSTIFIED:
+                    left_over = box.width - line_width
+                    wrapped_line = justify_tokens(wrapped_line, left_over)
+                dx = 0
+                frame.draw_string_line(merge_tokens(wrapped_line), box.position + Coordinate(dx, dy))
             dy += 1
 
 
@@ -257,39 +255,40 @@ def adaptive_text(
 
 
 if __name__ == '__main__':
-    from functui import open_terminal, Screen, NavState, LOREM, render_fit_terminal, Color4, Allignment, NavUpdateScrollable
+    from functui import open_terminal, NavState, LOREM, Color4, Allignment, NavUpdateScrollable, Compositor
     from functui.nodes import *
 
     I_AM_A_CAT = "吾輩は猫である。名前はまだ無い。" * 20
+    nav = NavState()
+    def view(nav):
+        return nav.vsplit(
+            node_id="split",
+            left=hbox_flex([vbox([
+                text("LEFT") | fg(Color4.BLUE),
+                adaptive_text(LOREM, allignment=Allignment.LEFT) | hpadding,
+                text("RIGHT") | fg(Color4.BLUE),
+                adaptive_text(LOREM, allignment=Allignment.RIGHT) | hpadding,
+                text("CENTER") | fg(Color4.BLUE),
+                adaptive_text(LOREM, allignment=Allignment.CENTER) | hpadding,
+                text("JUSTIFIED") | fg(Color4.BLUE),
+                adaptive_text(LOREM, allignment=Allignment.JUSTIFIED) | hpadding,
+                text("LEFT WIDE") | fg(Color4.BLUE),
+                adaptive_text(I_AM_A_CAT) | hpadding,
+                text("RIGHT WIDE") | fg(Color4.BLUE),
+                adaptive_text(I_AM_A_CAT, allignment=Allignment.RIGHT) | hpadding,
+                text("CENTER WIDE") | fg(Color4.BLUE),
+                adaptive_text(I_AM_A_CAT, allignment=Allignment.CENTER) | hpadding,
+                text("JUSTIFIED WIDE") | fg(Color4.BLUE),
+                adaptive_text(I_AM_A_CAT, allignment=Allignment.JUSTIFIED) | hpadding,
+            ])  | nav.vscrollable("hej")| flex, nav.vscroll_bar("hej", hide_if_unnecessary=True)]),
+            right=adaptive_text("<-- this can be dragged") | vcenter
+        ) | border
+
+    compositor = Compositor({"main": lambda: view(nav)})
 
     with open_terminal() as term:
-        nav = NavState()
-        scr = Screen()
         while True:
-            layout = nav.vsplit(
-                node_id="split",
-                left=hbox_flex([vbox([
-                    text("LEFT") | fg(Color4.BLUE),
-                    adaptive_text(LOREM, allignment=Allignment.LEFT) | hpadding,
-                    text("RIGHT") | fg(Color4.BLUE),
-                    adaptive_text(LOREM, allignment=Allignment.RIGHT) | hpadding,
-                    text("CENTER") | fg(Color4.BLUE),
-                    adaptive_text(LOREM, allignment=Allignment.CENTER) | hpadding,
-                    text("JUSTIFIED") | fg(Color4.BLUE),
-                    adaptive_text(LOREM, allignment=Allignment.JUSTIFIED) | hpadding,
-                    text("LEFT WIDE") | fg(Color4.BLUE),
-                    adaptive_text(I_AM_A_CAT) | hpadding,
-                    text("RIGHT WIDE") | fg(Color4.BLUE),
-                    adaptive_text(I_AM_A_CAT, allignment=Allignment.RIGHT) | hpadding,
-                    text("CENTER WIDE") | fg(Color4.BLUE),
-                    adaptive_text(I_AM_A_CAT, allignment=Allignment.CENTER) | hpadding,
-                    text("JUSTIFIED WIDE") | fg(Color4.BLUE),
-                    adaptive_text(I_AM_A_CAT, allignment=Allignment.JUSTIFIED) | hpadding,
-                ])  | nav.vscrollable("hej")| flex, nav.vscroll_bar("hej", hide_if_unnecessary=True)]),
-                right=adaptive_text("<-- this can be dragged") | vcenter
-            ) | border
-
-            result = render_fit_terminal(term, scr, layout)
+            result = compositor.render(term)
             event = term.wait_for_input()
             nav_cmds = []
 

@@ -682,8 +682,16 @@ class TerminalIO(ABC):
         args:
             ignore_excess_mouse:
                 Sometimes ui does not render in time due to an event being
-                emmited for every cell a mouse moves over. In this case,
-                skip over mouse events that we don't have the time to render."""
+                emitted for every cell a mouse moves over. In this case,
+                skip over mouse events that we don't have the time to render.
+            allow_bunched_events_for:
+                For the events in this tuple, if multiple of the same events 
+                are received in a row, then compress them into a single
+                ``InputEvent`` with the ``repeats`` field equal to the amount
+                of events compressed. This is useful if an event is emitted
+                very frequently and could cause the application to lag.
+        """
+
 
         event = self.event_queue.get()
 

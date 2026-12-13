@@ -582,131 +582,107 @@ class CharBuffer:
             box_data=MappingProxyType(frame._boxes_by_id)
         )
 
+    def compose(self) -> Iterable[Iterable[tuple[ComputedStyle, str]]]:
+        for s in self._strips:
+            yield self._compose_strips(s)
+
+    # _compose_strips overview:
+    # =========================
+    #
+    #          yyy    -- z-index 3
+    #            jjj  -- z-index 2
+    #   iii           -- z-index 1 
+    # xxxxxxxxxxxxxxx -- z-index 0
+    # | |      | |
+    # | |      | start at 3
+    # | |      |
+    # | |      start at 2
+    # | |
+    # | start at 1
+    # |
+    # start at 0
+
+    @staticmethod
+    def _compose_strips(strips: Sequence[Strip]) -> Iterable[tuple[ComputedStyle, str]]:
+        # strips is sorted by z-index (0 at beginning of list)
+        if len(strips) == 0:
+            return
+
+        strip_index_sorted_by_start = list(range(len(strips)))
+        strip_index_sorted_by_start.sort(key=lambda x: strips[x].start)
+
+        # refers to the strips list
+        strip_index = strip_index_sorted_by_start[0]
+
+        # refers to the strip_index_sorted_by_start list
+        curr_start_index = 0
+
+        # at defined in visual space
+        at_visual = 0
+
+        strip = strips[strip_index]
+        while True:
+
+            # SPECIAL CASE: if we are at the strip that has the latest .start
+            if curr_start_index == len(strip_index_sorted_by_start) - 1:
+                next_strip = None
+            else:
+                next_strip = strips[strip_index_sorted_by_start[curr_start_index+1]]
+
+            # look for next
+            if next_strip is not None and next_strip.start <= at_visual:
+
+                # advance to next strip, and upate strip_index to point to the new strip
+                curr_start_index += 1
+                maybe_strip_index = strip_index_sorted_by_start[curr_start_index]
+
+                #   at_visual
+                #       |
+                #       |
+                #  CURR_STRIP
+                #       NEXT_STRIP
+                if maybe_strip_index < strip_index:
+                    continue # if next strip is at a lower depth then don't switch yet
+
+                #   at_visual
+                #       |
+                #       |
+                #       NEXT_STRIP
+                #  CURR_STRIP
+                strip_index = maybe_strip_index
+                strip = strips[strip_index]
+
+                continue
+
+            # if current is too little (outside of strip range)
+
+            #       at_visual
+            #           |
+            #           |
+            # CURR_STRIP
+            #PREVOIOUS_STRIP
+            if not (strip.start <= at_visual < (strip.start + strip.length)):
+
+                # go back one in depth
+                if strip_index == 0:
+                    return
+                strip_index -= 1
+                strip = strips[strip_index]
+
+                continue
+
+            # if not strip switching, then just yield elements
+            at_string_index = (at_visual - strip.start)
+            segment = strip.content[at_string_index]
+
+            at_visual += wcwidth.wcwidth(segment)
+            yield (strip.style, segment)
 
 
-# def layout_to_result(
-#         layout: Layout,
-#         dimensions: Rect,
-#         measure_text: MeasureTextFunc = lambda t: wcwidth.wcswidth(t)
-# ) -> ComputedResult:
-#     """Converts a layout to a result that can be converted to desired output type.
-#
-#     See Also:
-#         To see what to do with the result, read :doc:`../user_guide/io`.
-#     """
-#     background_strip = Strip(
-#         start=0,
-#         content=" "*dimensions.width,
-#         style=ComputedStyle(),
-#         length=dimensions.width
-#     )
-#     frame = Frame(
-#         screen_rect=dimensions,
-#         view_box=Box(dimensions.width, dimensions.height),
-#         default_style=ComputedStyle(fg=Color4.RESET, bg=Color4.RESET),
-#         measure_text=measure_text,
-#         _strips = [[background_strip] for _ in range(dimensions.height)],
-#         _boxes_by_id = {},
-#     )
-#     layout.render(
-#         frame, Box(width=dimensions.width, height=dimensions.height),
-#     )
-#     return ComputedResult(frame._strips, ResultData(
-#         dimensions=dimensions,
-#         measure_text=measure_text,
-#         box_data=MappingProxyType(frame._boxes_by_id)
-#     ))
 
 
 
 
-#
-#          yyy    -- z-index 3
-#            jjj  -- z-index 2
-#   iii           -- z-index 1 
-# xxxxxxxxxxxxxxx -- z-index 0
-# | |      | |
-# | |      | start at 3
-# | |      |
-# | |      start at 2
-# | |
-# | start at 1
-# |
-# start at 0
 
 
 
-def compose_strips(strips: Sequence[Strip]):
-    # strips is sorted by z-index (0 at beginning of list)
-    if len(strips) == 0:
-        return
-
-    strip_index_sorted_by_start = list(range(len(strips)))
-    strip_index_sorted_by_start.sort(key=lambda x: strips[x].start)
-
-    # refers to the strips list
-    strip_index = strip_index_sorted_by_start[0]
-
-    # refers to the strip_index_sorted_by_start list
-    curr_start_index = 0
-
-    # at defined in visual space
-    at_visual = 0
-
-    strip = strips[strip_index]
-    while True:
-
-        # SPECIAL CASE: if we are at the strip that has the latest .start
-        if curr_start_index == len(strip_index_sorted_by_start) - 1:
-            next_strip = None
-        else:
-            next_strip = strips[strip_index_sorted_by_start[curr_start_index+1]]
-
-        # look for next
-        if next_strip is not None and next_strip.start <= at_visual:
-
-            # advance to next strip, and upate strip_index to point to the new strip
-            curr_start_index += 1
-            maybe_strip_index = strip_index_sorted_by_start[curr_start_index]
-
-            #   at_visual
-            #       |
-            #       |
-            #  CURR_STRIP
-            #       NEXT_STRIP
-            if maybe_strip_index < strip_index:
-                continue # if next strip is at a lower depth then don't switch yet
-
-            #   at_visual
-            #       |
-            #       |
-            #       NEXT_STRIP
-            #  CURR_STRIP
-            strip_index = maybe_strip_index
-            strip = strips[strip_index]
-
-            continue
-
-        # if current is too little (outside of strip range)
-
-        #       at_visual
-        #           |
-        #           |
-        # CURR_STRIP
-        #PREVOIOUS_STRIP
-        if not (strip.start <= at_visual < (strip.start + strip.length)):
-
-            # go back one in depth
-            if strip_index == 0:
-                return
-            strip_index -= 1
-            strip = strips[strip_index]
-
-            continue
-
-        # if not strip switching, then just yield elements
-        at_string_index = (at_visual - strip.start)
-        segment = strip.content[at_string_index]
-
-        at_visual += wcwidth.wcwidth(segment)
-        yield (strip.style, segment)

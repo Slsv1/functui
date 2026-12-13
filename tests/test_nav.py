@@ -1,6 +1,6 @@
 from functui import NavState, NavAction, vnav, hnav
 
-parse_event = lambda e: (e, None)
+parse_event = lambda e: ((e, 1), None)
 
 def test_nav_up_and_down():
     nav = NavState()

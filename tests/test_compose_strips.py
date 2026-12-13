@@ -1,5 +1,5 @@
 from functui import ComputedStyle
-from functui._classes import Strip, compose_strips
+from functui._classes import Strip, CharBuffer
 from wcwidth import wcswidth
 
 
@@ -10,7 +10,7 @@ def _to_string(gen):
     return "".join(i[1] for i in gen)
 
 def test_basic_compose():
-    gen = compose_strips([
+    gen = CharBuffer._compose_strips([
         _create_strip(0, "aaaaaa"),
         _create_strip(2,   "bbb")
     ])
@@ -18,7 +18,7 @@ def test_basic_compose():
     assert _to_string(gen) == "aabbba"
 
 def test_compose_go_down_in_depth():
-    gen = compose_strips([
+    gen = CharBuffer._compose_strips([
         _create_strip(0, "aaaaaa"),
         _create_strip(4,     "bb"),
         _create_strip(0, "cc"    )
@@ -27,7 +27,7 @@ def test_compose_go_down_in_depth():
     assert _to_string(gen) == "ccaabb"
 
 def test_widechar_over_monospace():
-    gen = compose_strips([
+    gen = CharBuffer._compose_strips([
         _create_strip(0, "aaaaaa"),
         _create_strip(2,   "😀"  )
     ])
@@ -35,7 +35,7 @@ def test_widechar_over_monospace():
     assert _to_string(gen) == "aa😀aa"
 
 def test_monospace_over_widechar_even():
-    gen = compose_strips([
+    gen = CharBuffer._compose_strips([
         _create_strip(0, "😀😀😀"),
         _create_strip(2,   "aa"  )
     ])
@@ -43,7 +43,7 @@ def test_monospace_over_widechar_even():
     assert _to_string(gen) == "😀aa😀"
 
 def test_monospace_over_widechar_odd():
-    gen = compose_strips([
+    gen = CharBuffer._compose_strips([
         _create_strip(0, "😀😀😀"),
         _create_strip(1,  "aa"   )
     ])
@@ -52,7 +52,7 @@ def test_monospace_over_widechar_odd():
     #assert _to_string(gen) == " aa 😀" # preferred behaviour
 
 def test_widechar_over_widechar_even():
-    gen = compose_strips([
+    gen = CharBuffer._compose_strips([
         _create_strip(0, "😀😀😀"),
         _create_strip(2,   "👍"  )
     ])
@@ -60,7 +60,7 @@ def test_widechar_over_widechar_even():
     assert _to_string(gen) ==  "😀👍😀"
 
 def test_widechar_over_widechar_odd():
-    gen = compose_strips([
+    gen = CharBuffer._compose_strips([
         _create_strip(0, "😀😀😀"),
         _create_strip(1,  "👍"   )
     ])
