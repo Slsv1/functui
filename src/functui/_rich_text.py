@@ -4,12 +4,10 @@ import itertools
 from typing import NamedTuple, Iterable, Self, Callable, Iterator, Sequence
 from dataclasses import dataclass
 from itertools import chain
-import re
-import math
 
 
-from functui._classes import StyleRule, MeasureTextFunc, Frame, Layout, even_divide, measure_char, find_largest_substring
-from functui._geometry import Box, Rect, Coordinate
+from ._classes import Ctx, Layout, even_divide, measure_char, find_largest_substring, Segment
+from ._geometry import Box, Rect, Coordinate
 
 
 # This is a mess, but if it works, dont break it it.
@@ -44,7 +42,7 @@ class Allignment(Enum):
 type Token = tuple[str, int, int, bool]
 """content, start_at, width, is_space"""
 
-def split_by_tokens(line: str, white_space_chars: tuple[str, ...]) -> Iterator[Token]:
+def split_by_tokens(line: str, white_space_chars: tuple[str, ...]) -> Iterable[Token]:
     """Crate a generator that splits a string without newline chars into tokens.
 
     A token might be a word or a space.
@@ -81,8 +79,10 @@ def split_by_tokens(line: str, white_space_chars: tuple[str, ...]) -> Iterator[T
     if token:
         yield("".join(token), token_start_at, token_width, token_is_whitespace)
 
-def wrap_tokens_if_possible(token_gen: Iterator[Token], max_width: int) -> Iterator[Token]:
+def wrap_tokens_if_possible(tokens: Iterable[Token], max_width: int) -> Iterable[Token]:
     """If any token's width exceeds the max width, then split that token."""
+    token_gen = iter(tokens)
+
     # TODO TODO TODO: this is hacky
     if max_width <= 1:
         yield from token_gen
@@ -143,11 +143,19 @@ def wrap_line_keep_space(
     if line:
         yield tuple(line)
 
+@lru_cache(2048)
 def wrap_line_trim_ends(
     content: str,
     max_width: int,
     white_space_chars: tuple[str, ...] = (" ",),
-) -> Iterator[tuple[Token, ...]]:
+):
+    return tuple(_wrap_line_trim_ends(content, max_width, white_space_chars))
+
+def _wrap_line_trim_ends(
+    content: str,
+    max_width: int,
+    white_space_chars: tuple[str, ...] = (" ",),
+) -> Iterable[tuple[Token, ...]]:
     """Wrap a line that does not contain new line characters and trim ends."""
     if max_width == 0: return
 
@@ -177,10 +185,11 @@ def wrap_line_trim_ends(
     if line:
         yield tuple(line)
 
-def token_sum(line: Iterable[Token]):
+def token_sum(line: Iterable[Token]) -> int:
+    """Get the total width of a token."""
     return sum(i[2] for i in line)
 
-def merge_tokens(line: Iterable[Token]):
+def merge_token_contents(line: Iterable[Token]) -> str:
     return "".join(i[0] for i in line)
 
 def justify_tokens(line: Sequence[Token], to_fill: int) -> Iterator[Token]:
@@ -191,39 +200,6 @@ def justify_tokens(line: Sequence[Token], to_fill: int) -> Iterator[Token]:
         space_len = rations[i]
         yield (" "*space_len, token[1],space_len, True)
     yield line[-1]
-
-def _adaptive_text_render(
-    lines: tuple[str, ...],
-    allignment: Allignment,
-    trim_ends: bool,
-    white_space_chars: tuple[str, ...],
-    frame: Frame,
-    box: Box
-):
-    wrap_line = wrap_line_trim_ends if trim_ends else wrap_line_keep_space
-    dy = 0
-    for line_i, line in enumerate(lines):
-        for wrapped_line_i, wrapped_line in enumerate(wrap_line(line, box.width, white_space_chars)):
-            line_width = token_sum(wrapped_line)
-
-            if dy == box.height:
-                break
-
-            if allignment == Allignment.RIGHT:
-                dx = box.width - line_width
-                frame.draw_string_line(merge_tokens(wrapped_line), box.position + Coordinate(dx, dy))
-
-            elif allignment == Allignment.CENTER:
-                dx = (box.width - line_width) // 2
-                frame.draw_string_line(merge_tokens(wrapped_line), box.position + Coordinate(dx, dy))
-
-            else:
-                if allignment == Allignment.JUSTIFIED and len(wrapped_line) > 1: # allignment == Allignment.JUSTIFIED:
-                    left_over = box.width - line_width
-                    wrapped_line = justify_tokens(wrapped_line, left_over)
-                dx = 0
-                frame.draw_string_line(merge_tokens(wrapped_line), box.position + Coordinate(dx, dy))
-            dy += 1
 
 
 def adaptive_text(
@@ -237,9 +213,9 @@ def adaptive_text(
 
     wrap_line = wrap_line_trim_ends if trim_ends else wrap_line_keep_space
 
-    def min_size(measure_text, available: Rect):
+    def _min_size(size: Rect):
         lines_of_tokens = list(itertools.chain.from_iterable(
-            wrap_line(line, available.width, white_space_chars) for line in lines
+            wrap_line(line, size.width, white_space_chars) for line in lines
         ))
 
         return Rect(
@@ -247,56 +223,33 @@ def adaptive_text(
             len(lines_of_tokens)
         )
 
+    def _gen_adaptive_text(ctx: Ctx):
+        wrap_line = wrap_line_trim_ends if trim_ends else wrap_line_keep_space
+        dy = 0
+        for line in lines:
+            for wrapped_line in wrap_line(line, ctx.width, white_space_chars):
+                line_width = token_sum(wrapped_line)
+
+                if dy == ctx.height:
+                    break
+
+                if allignment == Allignment.RIGHT:
+                    dx = ctx.width - line_width
+                    # frame.draw_string_line(merge_token_contents(wrapped_line), box.position + Coordinate(dx, dy))
+
+                elif allignment == Allignment.CENTER:
+                    dx = (ctx.width - line_width) // 2
+                    # frame.draw_string_line(merge_token_contents(wrapped_line), box.position + Coordinate(dx, dy))
+
+                else: # left and justified
+                    if allignment == Allignment.JUSTIFIED and len(wrapped_line) > 1: # allignment == Allignment.JUSTIFIED:
+                        left_over = ctx.width - line_width
+                        wrapped_line = justify_tokens(wrapped_line, left_over)
+                    token_str = merge_token_contents(wrapped_line)
+                    yield ctx.fit_horizontal(Segment(token_str, ctx.style, line_width), ctx.width)
+                dy += 1
+
     return Layout(
-        func=adaptive_text,
-        min_size=min_size,
-        render=partial(_adaptive_text_render, lines, allignment, trim_ends, white_space_chars),
+        min_size=_min_size,
+        gen=_gen_adaptive_text
     )
-
-
-if __name__ == '__main__':
-    from functui import open_terminal, NavState, LOREM, Color4, Allignment, NavUpdateScrollable, Compositor
-    from functui.nodes import *
-
-    I_AM_A_CAT = "吾輩は猫である。名前はまだ無い。" * 20
-    nav = NavState()
-    def view(nav):
-        return nav.vsplit(
-            node_id="split",
-            left=hbox_flex([vbox([
-                text("LEFT") | fg(Color4.BLUE),
-                adaptive_text(LOREM, allignment=Allignment.LEFT) | hpadding,
-                text("RIGHT") | fg(Color4.BLUE),
-                adaptive_text(LOREM, allignment=Allignment.RIGHT) | hpadding,
-                text("CENTER") | fg(Color4.BLUE),
-                adaptive_text(LOREM, allignment=Allignment.CENTER) | hpadding,
-                text("JUSTIFIED") | fg(Color4.BLUE),
-                adaptive_text(LOREM, allignment=Allignment.JUSTIFIED) | hpadding,
-                text("LEFT WIDE") | fg(Color4.BLUE),
-                adaptive_text(I_AM_A_CAT) | hpadding,
-                text("RIGHT WIDE") | fg(Color4.BLUE),
-                adaptive_text(I_AM_A_CAT, allignment=Allignment.RIGHT) | hpadding,
-                text("CENTER WIDE") | fg(Color4.BLUE),
-                adaptive_text(I_AM_A_CAT, allignment=Allignment.CENTER) | hpadding,
-                text("JUSTIFIED WIDE") | fg(Color4.BLUE),
-                adaptive_text(I_AM_A_CAT, allignment=Allignment.JUSTIFIED) | hpadding,
-            ])  | nav.vscrollable("hej")| flex, nav.vscroll_bar("hej", hide_if_unnecessary=True)]),
-            right=adaptive_text("<-- this can be dragged") | vcenter
-        ) | border
-
-    compositor = Compositor({"main": lambda: view(nav)})
-
-    with open_terminal() as term:
-        while True:
-            result = compositor.render(term)
-            event = term.wait_for_input()
-            nav_cmds = []
-
-            if event.key_event == "ctrl+c":
-                break
-            elif event.key_event == "j" and (scroll_data := nav.try_scrollable_data("hej")):
-                nav_cmds.append(NavUpdateScrollable("hej", scroll_data.at_y + 1))
-            elif event.key_event == "k" and (scroll_data := nav.try_scrollable_data("hej")):
-                nav_cmds.append(NavUpdateScrollable("hej", scroll_data.at_y - 1))
-
-            nav.update(result, event, commands=nav_cmds)
