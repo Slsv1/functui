@@ -288,3 +288,9 @@ class Box(NamedTuple):
         """
         return (self.position.x <= point.x < (self.position.x + self.width))\
             and (self.position.y <= point.y < (self.position.y + self.height)) 
+    def derive(self, dx: int, dy: int, width: int, height: int):
+        return Box(
+            width,
+            height,
+            self.position + Coordinate(dx, dy)
+        )

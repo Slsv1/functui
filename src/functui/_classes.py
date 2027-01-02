@@ -1,6 +1,8 @@
-from collections.abc import Iterable, Callable, Hashable
+from collections.abc import Generator, Iterable, Callable, Hashable
+from abc import ABC, abstractmethod
 from enum import Flag, auto
 from dataclasses import dataclass
+from typing import Any
 from ._color import *
 from ._geometry import Box, Rect
 from functools import lru_cache
@@ -98,25 +100,19 @@ class Segment(NamedTuple):
     length: int
 
 class Ctx(NamedTuple):
-    size: Rect
     style: ComputedStyle
     bg_char: str
+    box: Box
     """Background character.
-
     Assumed a width of one."""
 
     @property
-    def width(self): return self.size.width
+    def width(self):
+        return self.box.width
 
     @property
-    def height(self): return self.size.height
-
-    def with_size(self, width: int, height: int):
-        return self.__class__(
-                Rect(width, height),
-                self.style,
-                self.bg_char,
-        )
+    def height(self):
+        return self.box.height
 
     @staticmethod
     def gen_surround(head: Segment, mid: Iterable[Segment], tail: Segment) -> Iterable[Segment]:
@@ -132,8 +128,8 @@ class Ctx(NamedTuple):
             if total >= max_height:
                 return
 
-    def pad_bottom(self, extra_height: int) -> Iterable[Iterable[Segment]]:
-        empty = Segment(self.bg_char * self.size.width, self.style, self.size.width)
+    def pad_bottom(self, extra_height: int, width: int) -> Iterable[Iterable[Segment]]:
+        empty = Segment(self.bg_char * width, self.style, width)
         for _ in range(extra_height):
             yield empty,
 
@@ -166,17 +162,36 @@ class Result:
     # def as_ansi(self):
     #     return "\n".join("".join(s.char for s in line) for line in self.build)
 
-@dataclass
+@dataclass(frozen=True)
 class Layout:
-    gen: Callable[[Ctx], Iterable[Iterable[Segment]]]
-    """Alwayst yield segments adding up to size!"""
-    min_size: Callable[[Rect], Rect]
-
-    def __or__(self, other):
+    gen: Callable[[], Generator]
+    desired_size: Rect
+    def __or__[T](self, other: Callable[[Self], T]) -> T:
         return other(self)
-
     def render(self, width: int, height: int):
-        ctx = Ctx(Rect(width, height), ComputedStyle(), " ")
-        generator = self.gen(ctx)
-        return Result(generator)
+        gen = self.gen()
+        box = Box(width, height)
+        ctx = Ctx(ComputedStyle(), " ", box)
+
+
+
+
+# class Layout(ABC):
+#     def __or__[T](self, other: Callable[[Self], T]) -> T:
+#         return other(self)
+#     def render(self, width: int, height: int):
+#         ctx = Ctx(ComputedStyle(), " ")
+#         box = Box(width, height)
+#         iterable = self.layout(box)
+#
+#         return Result(iterable(ctx))
+#     @abstractmethod
+#     def layout(self, box: Box) -> Iterable[Iterable[Segment]]:
+#         raise NotImplemented
+#     @abstractmethod
+#     def generate(self, size: Rect, ctx: Ctx):
+#         raise NotImplemented
+#     @abstractmethod
+#     def min_size(self, size: Rect) -> Rect:
+#         raise NotImplemented
 
